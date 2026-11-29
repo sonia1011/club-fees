@@ -39,6 +39,7 @@
   .grid { display: grid; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); gap: 18px; align-items: start; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 20px; box-shadow: 0 6px 20px rgba(31, 36, 48, .04); }
   .card h2 { font-size: 16px; margin: 0 0 14px; display: flex; align-items: center; gap: 8px; }
+  .card h2 button { margin-left: auto; font-size: 12px; padding: 6px 10px; }
   .span-2 { grid-column: 1 / -1; }
   .fields { display: grid; gap: 12px; }
   label.field { display: block; }
@@ -149,12 +150,12 @@
       <div id="resultArea"></div>
       <div class="actions">
         <button id="copyResult">複製結果</button>
-        <button class="primary" id="saveWeek">存檔這週</button>
+        <button class="primary" id="recordCalc">計算並記錄</button>
       </div>
     </section>
 
     <section class="card span-2">
-      <h2>週紀錄</h2>
+      <h2>計算紀錄<button type="button" class="ghost danger" id="clearHistory">清除紀錄</button></h2>
       <div class="history-list" id="historyList"></div>
     </section>
   </main>
@@ -191,6 +192,22 @@
     } catch (e) { /* 某些瀏覽器禁止本地儲存，忽略即可 */ }
     if (!Array.isArray(s.roster)) s.roster = [];
     if (!Array.isArray(s.history)) s.history = [];
+    // 相容舊版「週紀錄」格式：補上老社員／新人合計欄位
+    s.history = s.history.filter(Boolean).map(function (h) {
+      if (h.oldTotal === undefined && Array.isArray(h.rows)) {
+        var oldSum = 0, newSum = 0, oldCount = 0, newCount = 0;
+        h.rows.forEach(function (r) {
+          if (r.tag === '新人 5 折') { newSum += r.amount || 0; newCount++; }
+          else { oldSum += r.amount || 0; oldCount++; }
+        });
+        h.oldTotal = oldSum;
+        h.newTotal = newSum;
+        h.oldCount = oldCount;
+        h.newCount = newCount;
+      }
+      if (!h.ts) h.ts = Date.parse(h.at || '') || 0;
+      return h;
+    });
     return s;
   }
 
@@ -291,7 +308,8 @@
         discount: discount,
         cover: cover,
         exact: result.base - discount + cover,
-        tag: isNew ? '新人 5 折' : (cover > 0 ? '補差額' : '一般')
+        tag: isNew ? '新人 5 折' : (cover > 0 ? '補差額' : '一般'),
+        isNewMember: !!flags[i]
       };
     });
 
@@ -486,29 +504,39 @@
     renderResult(res);
   }
 
+  function formatDateTime(ts) {
+    var d = new Date(ts || Date.now());
+    var pad = function (n) { return ('0' + n).slice(-2); };
+    return d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate() +
+      ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+
   function renderHistory() {
     var box = el('historyList');
+    var clearBtn = el('clearHistory');
+    clearBtn.disabled = !state.history.length;
     box.innerHTML = '';
     if (!state.history.length) {
-      box.appendChild(makeText('div', 'empty', '還沒有存檔。算完之後按「存檔這週」，就可以留下紀錄。'));
+      box.appendChild(makeText('div', 'empty', '還沒有紀錄。按「計算並記錄」，就會記下今天的日期與老社員、新人各付多少。'));
       return;
     }
-    state.history.slice().sort(function (a, b) { return b.week - a.week; }).forEach(function (h) {
+    state.history.slice().sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); }).forEach(function (h) {
       var item = document.createElement('div');
       item.className = 'history-item';
 
       var head = document.createElement('div');
       head.className = 'history-head';
-      head.appendChild(makeText('strong', '', '第 ' + h.week + ' 週'));
-      head.appendChild(makeText('span', '', '合計 ' + money(h.total) + ' ｜ ' + h.count + ' 人'));
-      head.appendChild(makeText('small', '', h.at || ''));
+      head.appendChild(makeText('strong', '', formatDateTime(h.ts)));
+      head.appendChild(makeText('span', '', '老社員 ' + money(h.oldTotal || 0) + '（' + (h.oldCount || 0) + ' 人）'));
+      head.appendChild(makeText('span', '', '新人 ' + money(h.newTotal || 0) + '（' + (h.newCount || 0) + ' 人）'));
+      head.appendChild(makeText('small', '', '合計 ' + money(h.total || 0)));
       var del = document.createElement('button');
       del.type = 'button';
       del.className = 'ghost danger';
       del.textContent = '刪除';
       del.addEventListener('click', function (e) {
         e.stopPropagation();
-        state.history = state.history.filter(function (x) { return x.week !== h.week; });
+        state.history = state.history.filter(function (x) { return x.id !== h.id; });
         saveState();
         renderHistory();
       });
@@ -517,9 +545,17 @@
       var body = document.createElement('div');
       body.className = 'history-body';
       body.style.display = 'none';
-      (h.rows || []).forEach(function (r) {
-        body.appendChild(makeText('div', '', r.name + '：' + money(r.amount) + (r.tag && r.tag !== '一般' ? '（' + r.tag + '）' : '')));
-      });
+      var rows = h.rows || [];
+      var oldRows = rows.filter(function (r) { return !(r.isNew || r.tag === '新人 5 折'); });
+      var newRows = rows.filter(function (r) { return r.isNew || r.tag === '新人 5 折'; });
+      if (oldRows.length) {
+        body.appendChild(makeText('div', '', '老社員（' + oldRows.length + ' 人）'));
+        oldRows.forEach(function (r) { body.appendChild(makeText('div', '', '　' + r.name + '：' + money(r.amount))); });
+      }
+      if (newRows.length) {
+        body.appendChild(makeText('div', '', '新人（' + newRows.length + ' 人）'));
+        newRows.forEach(function (r) { body.appendChild(makeText('div', '', '　' + r.name + '：' + money(r.amount))); });
+      }
       head.addEventListener('click', function () {
         body.style.display = body.style.display === 'none' ? '' : 'none';
       });
@@ -680,25 +716,36 @@
     copyText(getCopyText(res));
   });
 
-  el('saveWeek').addEventListener('click', function () {
+  el('recordCalc').addEventListener('click', function () {
     var res = calculate();
     if (!res.n) { alert('請先勾選至少一位出席社員。'); return; }
-    var entry = {
-      week: state.currentWeek,
-      venueFee: state.venueFee,
-      tubes: state.tubes,
-      tubePrice: state.tubePrice,
-      total: res.target,
-      count: res.rows.length,
-      rows: res.rows.map(function (r) { return { name: r.name, amount: r.amount, tag: r.tag }; }),
-      at: new Date().toLocaleString('zh-TW')
-    };
-    var found = false;
-    state.history = state.history.map(function (h) {
-      if (h.week === entry.week) { found = true; return entry; }
-      return h;
+    var oldSum = 0, newSum = 0, oldCount = 0, newCount = 0;
+    res.rows.forEach(function (r) {
+      if (r.isNewMember) { newSum += r.amount; newCount++; }
+      else { oldSum += r.amount; oldCount++; }
     });
-    if (!found) state.history.push(entry);
+    var now = new Date();
+    state.history.unshift({
+      id: uid(),
+      ts: now.getTime(),
+      week: state.currentWeek,
+      oldTotal: oldSum,
+      newTotal: newSum,
+      oldCount: oldCount,
+      newCount: newCount,
+      total: res.target,
+      rows: res.rows.map(function (r) {
+        return { name: r.name, amount: r.amount, isNew: r.isNewMember };
+      })
+    });
+    saveState();
+    renderHistory();
+  });
+
+  el('clearHistory').addEventListener('click', function () {
+    if (!state.history.length) return;
+    if (!confirm('確定要清除所有計算紀錄嗎？')) return;
+    state.history = [];
     saveState();
     renderHistory();
   });
