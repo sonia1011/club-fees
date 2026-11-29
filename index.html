@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>羽球社分帳</title>
+<style>
+  :root {
+    --bg: #f3f5fa;
+    --card: #ffffff;
+    --ink: #1f2430;
+    --muted: #6b7280;
+    --line: #e5e8f0;
+    --brand: #4f46e5;
+    --brand-soft: #eef0ff;
+    --teal: #0d9488;
+    --teal-soft: #e6f7f4;
+    --amber: #b45309;
+    --amber-soft: #fff4e5;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+  }
+  .app { max-width: 1080px; margin: 0 auto; padding: 28px 18px 48px; }
+  header { display: flex; gap: 14px; align-items: center; margin-bottom: 22px; }
+  .logo {
+    width: 48px; height: 48px; border-radius: 14px; flex: none;
+    background: linear-gradient(135deg, #4f46e5, #0ea5a4);
+    display: grid; place-items: center; font-size: 24px; color: #fff;
+    box-shadow: 0 8px 20px rgba(79, 70, 229, .25);
+  }
+  h1 { font-size: 22px; margin: 0; letter-spacing: .02em; }
+  header p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+  .grid { display: grid; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); gap: 18px; align-items: start; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 20px; box-shadow: 0 6px 20px rgba(31, 36, 48, .04); }
+  .card h2 { font-size: 16px; margin: 0 0 14px; display: flex; align-items: center; gap: 8px; }
+  .span-2 { grid-column: 1 / -1; }
+  .fields { display: grid; gap: 12px; }
+  label.field { display: block; }
+  label.field > span { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
+  input[type=number], input[type=text] {
+    width: 100%; border: 1px solid var(--line); border-radius: 10px;
+    padding: 10px 12px; font-size: 14px; background: #fff; color: var(--ink); outline: none;
+  }
+  input:focus { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(79, 70, 229, .12); }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 10px; line-height: 1.55; }
+  .toolbar { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+  .toolbar input { flex: 1; min-width: 140px; }
+  button {
+    border: 1px solid var(--line); background: #fff; border-radius: 10px;
+    padding: 9px 14px; font-size: 13px; font-weight: 600; color: var(--ink); cursor: pointer;
+    font-family: inherit;
+  }
+  button:hover { border-color: #c9cede; background: #fafbff; }
+  button.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+  button.primary:hover { background: #4338ca; }
+  button.ghost { border: none; background: transparent; color: var(--muted); padding: 6px 8px; }
+  button.ghost:hover { color: var(--brand); background: var(--brand-soft); }
+  button.danger { color: #b91c1c; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .roster-list { display: grid; gap: 8px; }
+  .person {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    padding: 9px 10px; border: 1px solid var(--line); border-radius: 12px; background: #fff;
+  }
+  .person.off { opacity: .55; }
+  .person .name-input { flex: 1; min-width: 100px; padding: 7px 9px; font-size: 13px; border-color: transparent; background: transparent; }
+  .person .name-input:hover { border-color: var(--line); background: #fff; }
+  .person .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .person .joined-input { width: 62px; padding: 6px 8px; font-size: 12px; text-align: center; }
+  .chk { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); white-space: nowrap; cursor: pointer; }
+  input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--brand); cursor: pointer; }
+  .badge { font-size: 10px; padding: 3px 7px; border-radius: 999px; background: var(--teal-soft); color: var(--teal); white-space: nowrap; }
+  .badge.guest { background: #f1f5f9; color: #475569; }
+  .summary { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  .chip { background: #f7f8fc; border: 1px solid var(--line); border-radius: 999px; padding: 6px 11px; font-size: 12px; color: var(--muted); }
+  .chip b { color: var(--ink); }
+  .table-wrap { overflow-x: auto; }
+  .result-table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 460px; }
+  .result-table th { text-align: left; font-size: 11px; color: var(--muted); font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  .result-table td { padding: 10px; border-bottom: 1px solid #f0f2f7; }
+  .result-table tr:last-child td { border-bottom: none; }
+  .result-table td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .amount { font-weight: 700; font-size: 15px; color: var(--brand); }
+  .tag { font-size: 11px; padding: 2px 7px; border-radius: 6px; }
+  .tag.new { background: var(--teal-soft); color: var(--teal); }
+  .tag.cover { background: var(--amber-soft); color: var(--amber); }
+  .tag.normal { background: #f1f5f9; color: #475569; }
+  .empty { padding: 26px; text-align: center; color: var(--muted); font-size: 13px; background: #fafbfe; border: 1px dashed var(--line); border-radius: 12px; }
+  .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; flex-wrap: wrap; }
+  .history-list { display: grid; gap: 8px; }
+  .history-item { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .history-head { display: flex; align-items: center; gap: 10px; padding: 10px 12px; cursor: pointer; }
+  .history-head strong { font-size: 13px; }
+  .history-head small { color: var(--muted); margin-left: auto; }
+  .history-body { padding: 0 12px 12px; font-size: 12px; color: var(--muted); line-height: 1.7; }
+  footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 20px; line-height: 1.6; }
+  @media (max-width: 760px) {
+    .grid { grid-template-columns: 1fr; }
+    .span-2 { grid-column: auto; }
+    .card { padding: 16px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="logo">🏸</div>
+    <div>
+      <h1>羽球社分帳</h1>
+      <p>不用一筆筆記帳，填這週的總數就知道每個人要付多少。</p>
+    </div>
+  </header>
+
+  <main class="grid">
+    <section class="card">
+      <h2>① 這週的總數</h2>
+      <div class="fields">
+        <label class="field"><span>目前週次</span><input type="number" id="currentWeek" min="1" step="1"></label>
+        <label class="field"><span>場地費總額（$）</span><input type="number" id="venueFee" min="0" step="1" placeholder="例：1200"></label>
+        <label class="field"><span>這週用掉幾筒球</span><input type="number" id="tubes" min="0" step="1" placeholder="例：2"></label>
+        <label class="field"><span>每筒單價（$）</span><input type="number" id="tubePrice" min="0" step="1"></label>
+        <label class="field"><span>每筒幾顆</span><input type="number" id="ballsPerTube" min="1" step="1"></label>
+        <label class="field"><span>新人優惠週數</span><input type="number" id="newWeeks" min="0" step="1"></label>
+      </div>
+      <div class="hint">球費 = 用掉筒數 × 每筒單價。場地費與球費合計後，由當週勾選出席的人平均分攤；新人應付金額打 5 折，差額由其他出席者補上。金額四捨五入到元，差額自動補在最後一位，保證加起來等於總費用。</div>
+    </section>
+
+    <section class="card">
+      <h2>② 出席名單</h2>
+      <div class="toolbar">
+        <input type="text" id="newName" placeholder="輸入姓名後按新增">
+        <button class="primary" id="addMember">新增社員</button>
+        <button id="addGuest">＋訪客</button>
+        <button class="ghost" id="loadSample" title="填入範例資料方便試算">載入範例</button>
+      </div>
+      <div class="roster-list" id="rosterList"></div>
+      <div class="hint">勾選「出席」才會分攤。勾「新人」時會自動記下目前週次做為加入週次，未滿設定的週數就享 5 折；可以手動改加入週次。名單會自動存在這台電腦。</div>
+    </section>
+
+    <section class="card span-2">
+      <h2>③ 每個人要付多少</h2>
+      <div class="summary" id="summary"></div>
+      <div id="resultArea"></div>
+      <div class="actions">
+        <button id="copyResult">複製結果</button>
+        <button class="primary" id="saveWeek">存檔這週</button>
+      </div>
+    </section>
+
+    <section class="card span-2">
+      <h2>週紀錄</h2>
+      <div class="history-list" id="historyList"></div>
+    </section>
+  </main>
+
+  <footer>資料只存在這台電腦的瀏覽器裡，不會上傳；若瀏覽器限制本機儲存，重新整理後可能清空。點兩下 index.html 即可使用。</footer>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var KEY = 'badmintonClubFees_v1';
+  var DEFAULTS = {
+    venueFee: 0,
+    tubes: 0,
+    tubePrice: 600,
+    ballsPerTube: 12,
+    currentWeek: 1,
+    newWeeks: 4,
+    roster: [],
+    history: []
+  };
+
+  function loadState() {
+    var s = JSON.parse(JSON.stringify(DEFAULTS));
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (raw) {
+        var saved = JSON.parse(raw);
+        Object.keys(DEFAULTS).forEach(function (k) {
+          if (saved[k] !== undefined) s[k] = saved[k];
+        });
+      }
+    } catch (e) { /* 某些瀏覽器禁止本地儲存，忽略即可 */ }
+    if (!Array.isArray(s.roster)) s.roster = [];
+    if (!Array.isArray(s.history)) s.history = [];
+    return s;
+  }
+
+  var state = loadState();
+
+  function saveState() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+  }
+
+  function uid() {
+    return 'p_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  }
+
+  function num(v, fallback) {
+    var n = parseFloat(v);
+    return isFinite(n) && n >= 0 ? n : (fallback || 0);
+  }
+
+  function money(n) {
+    return '$' + Math.round(n).toLocaleString('zh-TW');
+  }
+
+  function el(id) { return document.getElementById(id); }
+
+  var inputs = {
+    currentWeek: el('currentWeek'),
+    venueFee: el('venueFee'),
+    tubes: el('tubes'),
+    tubePrice: el('tubePrice'),
+    ballsPerTube: el('ballsPerTube'),
+    newWeeks: el('newWeeks')
+  };
+
+  function syncInputs() {
+    inputs.currentWeek.value = state.currentWeek;
+    inputs.venueFee.value = state.venueFee;
+    inputs.tubes.value = state.tubes;
+    inputs.tubePrice.value = state.tubePrice;
+    inputs.ballsPerTube.value = state.ballsPerTube;
+    inputs.newWeeks.value = state.newWeeks;
+  }
+
+  function readInputs() {
+    state.currentWeek = Math.max(1, Math.floor(num(inputs.currentWeek.value, 1)));
+    state.venueFee = num(inputs.venueFee.value, 0);
+    state.tubes = num(inputs.tubes.value, 0);
+    state.tubePrice = num(inputs.tubePrice.value, 0);
+    state.ballsPerTube = Math.max(1, Math.floor(num(inputs.ballsPerTube.value, 12)));
+    state.newWeeks = Math.max(0, Math.floor(num(inputs.newWeeks.value, 0)));
+    saveState();
+  }
+
+  function weeksLeft(person) {
+    if (!person.isNew) return 0;
+    var joined = person.joinedWeek || state.currentWeek;
+    return joined + state.newWeeks - state.currentWeek;
+  }
+
+  function calculate() {
+    var attendees = state.roster.filter(function (p) {
+      return p.attending && String(p.name || '').trim() !== '';
+    });
+    var n = attendees.length;
+    var shuttleCost = state.tubes * state.tubePrice;
+    var total = state.venueFee + shuttleCost;
+    var result = {
+      n: n,
+      total: total,
+      target: Math.round(total),
+      shuttleCost: shuttleCost,
+      base: n ? total / n : 0,
+      rows: [],
+      discountTotal: 0,
+      coverPer: 0,
+      allNew: false
+    };
+    if (!n) return result;
+
+    var flags = attendees.map(function (p) { return weeksLeft(p) > 0; });
+    var newCount = flags.filter(Boolean).length;
+    var fullCount = n - newCount;
+    var shortfall = result.base * 0.5 * newCount;
+
+    if (newCount > 0 && fullCount === 0) {
+      result.allNew = true; // 全是新人的話沒有人可以補差額，改收原價
+    } else if (newCount > 0) {
+      result.coverPer = shortfall / fullCount;
+      result.discountTotal = shortfall;
+    }
+
+    var exact = attendees.map(function (p, i) {
+      var isNew = flags[i] && !result.allNew;
+      var discount = isNew ? result.base * 0.5 : 0;
+      var cover = (!isNew && result.coverPer > 0) ? result.coverPer : 0;
+      return {
+        name: String(p.name).trim(),
+        raw: result.base,
+        discount: discount,
+        cover: cover,
+        exact: result.base - discount + cover,
+        tag: isNew ? '新人 5 折' : (cover > 0 ? '補差額' : '一般')
+      };
+    });
+
+    // 四捨五入到元：先無條件進位前 diff 位（由最後一位開始補），確保總和等於四捨五入後的總額
+    var floors = exact.map(function (r) { return Math.floor(r.exact); });
+    var currentSum = floors.reduce(function (a, b) { return a + b; }, 0);
+    var diff = result.target - currentSum;
+    var idx = n - 1;
+    while (diff > 0) {
+      floors[idx] += 1;
+      idx = idx <= 0 ? n - 1 : idx - 1;
+      diff -= 1;
+    }
+    while (diff < 0) {
+      floors[idx] -= 1;
+      idx = idx <= 0 ? n - 1 : idx - 1;
+      diff += 1;
+    }
+
+    result.rows = exact.map(function (r, i) {
+      r.amount = Math.max(0, floors[i]);
+      return r;
+    });
+    return result;
+  }
+
+  function makeText(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    node.textContent = text;
+    return node;
+  }
+
+  function renderRoster() {
+    var list = el('rosterList');
+    list.innerHTML = '';
+    if (!state.roster.length) {
+      list.appendChild(makeText('div', 'empty', '還沒有名單，先在上面輸入姓名新增吧。'));
+      return;
+    }
+    state.roster.forEach(function (p) {
+      var row = document.createElement('div');
+      row.className = 'person' + (p.attending ? '' : ' off');
+      row.dataset.id = p.id;
+
+      var attendLabel = document.createElement('label');
+      attendLabel.className = 'chk';
+      attendLabel.title = '出席';
+      var attend = document.createElement('input');
+      attend.type = 'checkbox';
+      attend.checked = !!p.attending;
+      attend.dataset.role = 'attend';
+      attendLabel.appendChild(attend);
+      attendLabel.appendChild(document.createTextNode('出席'));
+      row.appendChild(attendLabel);
+
+      var name = document.createElement('input');
+      name.type = 'text';
+      name.className = 'name-input';
+      name.value = p.name || '';
+      name.placeholder = '姓名';
+      name.dataset.role = 'name';
+      row.appendChild(name);
+
+      var controls = document.createElement('div');
+      controls.className = 'controls';
+
+      var newLabel = document.createElement('label');
+      newLabel.className = 'chk';
+      var newBox = document.createElement('input');
+      newBox.type = 'checkbox';
+      newBox.checked = !!p.isNew;
+      newBox.dataset.role = 'isNew';
+      newLabel.appendChild(newBox);
+      newLabel.appendChild(document.createTextNode('新人'));
+      controls.appendChild(newLabel);
+
+      var joined = document.createElement('input');
+      joined.type = 'number';
+      joined.className = 'joined-input';
+      joined.min = '1';
+      joined.step = '1';
+      joined.title = '加入週次';
+      joined.value = p.joinedWeek || state.currentWeek;
+      joined.dataset.role = 'joined';
+      joined.style.display = p.isNew ? '' : 'none';
+      controls.appendChild(joined);
+
+      var badge = makeText('span', 'badge' + (p.guest ? ' guest' : ''), '');
+      badge.dataset.role = 'badge';
+      controls.appendChild(badge);
+
+      var remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'ghost danger';
+      remove.dataset.role = 'remove';
+      remove.title = '移除';
+      remove.textContent = '✕';
+      controls.appendChild(remove);
+
+      row.appendChild(controls);
+      updateBadge(row, p);
+      list.appendChild(row);
+    });
+  }
+
+  function updateBadge(row, p) {
+    var badge = row.querySelector('[data-role="badge"]');
+    if (!badge) return;
+    if (p.guest && p.isNew) {
+      badge.textContent = '訪客／新人剩 ' + Math.max(0, weeksLeft(p)) + ' 週';
+      badge.className = 'badge guest';
+    } else if (p.guest) {
+      badge.textContent = '訪客';
+      badge.className = 'badge guest';
+    } else if (p.isNew) {
+      var left = weeksLeft(p);
+      badge.textContent = left > 0 ? ('新人優惠剩 ' + left + ' 週') : '新人優惠已到期';
+      badge.className = 'badge';
+    } else {
+      badge.textContent = '';
+      badge.style.display = 'none';
+    }
+  }
+
+  function chip(label, value) {
+    var c = document.createElement('span');
+    c.className = 'chip';
+    c.appendChild(document.createTextNode(label + ' '));
+    c.appendChild(makeText('b', '', value));
+    return c;
+  }
+
+  function renderResult(res) {
+    var summary = el('summary');
+    var area = el('resultArea');
+    summary.innerHTML = '';
+    area.innerHTML = '';
+
+    summary.appendChild(chip('場地費', money(state.venueFee)));
+    summary.appendChild(chip('球費', money(res.shuttleCost) + '（' + state.tubes + ' 筒 × ' + money(state.tubePrice) + '）'));
+    summary.appendChild(chip('合計', money(res.total)));
+    summary.appendChild(chip('出席', res.n + ' 人'));
+    if (res.n) {
+      summary.appendChild(chip('每人原價', money(res.base)));
+      if (res.discountTotal > 0) summary.appendChild(chip('新人折價共', '-' + money(res.discountTotal)));
+      if (res.coverPer > 0) summary.appendChild(chip('其他人每人補', '+' + money(res.coverPer)));
+      if (res.allNew) summary.appendChild(chip('注意', '全員新人，本週改收原價'));
+    }
+
+    if (!res.n) {
+      area.appendChild(makeText('div', 'empty', '請在名單勾選至少一位出席社員，就會出現每個人要付的金額。'));
+      return;
+    }
+
+    var wrap = document.createElement('div');
+    wrap.className = 'table-wrap';
+    var table = document.createElement('table');
+    table.className = 'result-table';
+    var thead = document.createElement('thead');
+    var headRow = document.createElement('tr');
+    ['姓名', '身份', '原價', '折扣', '補差額', '實付'].forEach(function (t) {
+      headRow.appendChild(makeText('th', '', t));
+    });
+    thead.appendChild(headRow);
+    table.appendChild(thead);
+
+    var tbody = document.createElement('tbody');
+    res.rows.forEach(function (r) {
+      var tr = document.createElement('tr');
+      tr.appendChild(makeText('td', '', r.name));
+      var tagCell = document.createElement('td');
+      var cls = r.tag === '新人 5 折' ? 'new' : (r.tag === '補差額' ? 'cover' : 'normal');
+      tagCell.appendChild(makeText('span', 'tag ' + cls, r.tag));
+      tr.appendChild(tagCell);
+      tr.appendChild(makeText('td', 'num', money(r.raw)));
+      tr.appendChild(makeText('td', 'num', r.discount ? '-' + money(r.discount) : '-'));
+      tr.appendChild(makeText('td', 'num', r.cover ? '+' + money(r.cover) : '-'));
+      var amountCell = document.createElement('td');
+      amountCell.className = 'num';
+      amountCell.appendChild(makeText('span', 'amount', money(r.amount)));
+      tr.appendChild(amountCell);
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    wrap.appendChild(table);
+    area.appendChild(wrap);
+  }
+
+  function refresh() {
+    var res = calculate();
+    renderResult(res);
+  }
+
+  function renderHistory() {
+    var box = el('historyList');
+    box.innerHTML = '';
+    if (!state.history.length) {
+      box.appendChild(makeText('div', 'empty', '還沒有存檔。算完之後按「存檔這週」，就可以留下紀錄。'));
+      return;
+    }
+    state.history.slice().sort(function (a, b) { return b.week - a.week; }).forEach(function (h) {
+      var item = document.createElement('div');
+      item.className = 'history-item';
+
+      var head = document.createElement('div');
+      head.className = 'history-head';
+      head.appendChild(makeText('strong', '', '第 ' + h.week + ' 週'));
+      head.appendChild(makeText('span', '', '合計 ' + money(h.total) + ' ｜ ' + h.count + ' 人'));
+      head.appendChild(makeText('small', '', h.at || ''));
+      var del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'ghost danger';
+      del.textContent = '刪除';
+      del.addEventListener('click', function (e) {
+        e.stopPropagation();
+        state.history = state.history.filter(function (x) { return x.week !== h.week; });
+        saveState();
+        renderHistory();
+      });
+      head.appendChild(del);
+
+      var body = document.createElement('div');
+      body.className = 'history-body';
+      body.style.display = 'none';
+      (h.rows || []).forEach(function (r) {
+        body.appendChild(makeText('div', '', r.name + '：' + money(r.amount) + (r.tag && r.tag !== '一般' ? '（' + r.tag + '）' : '')));
+      });
+      head.addEventListener('click', function () {
+        body.style.display = body.style.display === 'none' ? '' : 'none';
+      });
+
+      item.appendChild(head);
+      item.appendChild(body);
+      box.appendChild(item);
+    });
+  }
+
+  function getCopyText(res) {
+    var lines = [
+      '羽球社 第 ' + state.currentWeek + ' 週分帳',
+      '場地費 ' + money(state.venueFee) + '｜球費 ' + money(res.shuttleCost) + '（' + state.tubes + ' 筒 × ' + money(state.tubePrice) + '）',
+      '合計 ' + money(res.total) + '｜出席 ' + res.n + ' 人',
+      ''
+    ];
+    res.rows.forEach(function (r) {
+      lines.push(r.name + '：' + money(r.amount) + (r.tag && r.tag !== '一般' ? '（' + r.tag + '）' : ''));
+    });
+    var sum = res.rows.reduce(function (a, r) { return a + r.amount; }, 0);
+    lines.push('', '合計實收：' + money(sum));
+    return lines.join('\n');
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).catch(function () { fallbackCopy(text); });
+    } else {
+      fallbackCopy(text);
+    }
+  }
+
+  function fallbackCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(ta);
+  }
+
+  // 基本設定輸入
+  Object.keys(inputs).forEach(function (key) {
+    inputs[key].addEventListener('input', function () {
+      readInputs();
+      if (key === 'currentWeek' || key === 'newWeeks') renderRoster();
+      refresh();
+    });
+  });
+
+  // 名單互動
+  var rosterList = el('rosterList');
+
+  function addPerson(name, guest) {
+    var clean = String(name || '').trim();
+    if (!clean) return;
+    state.roster.push({
+      id: uid(),
+      name: clean,
+      attending: true,
+      isNew: false,
+      joinedWeek: null,
+      guest: !!guest
+    });
+    saveState();
+    renderRoster();
+    refresh();
+  }
+
+  function addFromInput(guest) {
+    var box = el('newName');
+    addPerson(box.value, guest);
+    box.value = '';
+    box.focus();
+  }
+
+  el('addMember').addEventListener('click', function () { addFromInput(false); });
+  el('addGuest').addEventListener('click', function () { addFromInput(true); });
+  el('newName').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') addFromInput(false);
+  });
+
+  rosterList.addEventListener('change', function (e) {
+    var row = e.target.closest('.person');
+    if (!row) return;
+    var p = state.roster.filter(function (x) { return x.id === row.dataset.id; })[0];
+    if (!p) return;
+    var role = e.target.dataset.role;
+
+    if (role === 'attend') {
+      p.attending = e.target.checked;
+      row.classList.toggle('off', !p.attending);
+      saveState();
+      refresh();
+    } else if (role === 'isNew') {
+      p.isNew = e.target.checked;
+      if (p.isNew && !p.joinedWeek) p.joinedWeek = state.currentWeek;
+      saveState();
+      renderRoster();
+      refresh();
+    }
+  });
+
+  rosterList.addEventListener('input', function (e) {
+    var row = e.target.closest('.person');
+    if (!row) return;
+    var p = state.roster.filter(function (x) { return x.id === row.dataset.id; })[0];
+    if (!p) return;
+    var role = e.target.dataset.role;
+
+    if (role === 'name') {
+      p.name = e.target.value;
+      saveState();
+      refresh();
+    } else if (role === 'joined') {
+      p.joinedWeek = Math.max(1, Math.floor(num(e.target.value, state.currentWeek)));
+      updateBadge(row, p);
+      saveState();
+      refresh();
+    }
+  });
+
+  rosterList.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-role="remove"]');
+    if (!btn) return;
+    var row = btn.closest('.person');
+    state.roster = state.roster.filter(function (x) { return x.id !== row.dataset.id; });
+    saveState();
+    renderRoster();
+    refresh();
+  });
+
+  el('loadSample').addEventListener('click', function () {
+    state.roster = [
+      { id: uid(), name: '阿翔', attending: true, isNew: false, joinedWeek: null, guest: false },
+      { id: uid(), name: '小美', attending: true, isNew: false, joinedWeek: null, guest: false },
+      { id: uid(), name: '阿哲', attending: true, isNew: false, joinedWeek: null, guest: false },
+      { id: uid(), name: '新人小明', attending: true, isNew: true, joinedWeek: state.currentWeek, guest: false },
+      { id: uid(), name: '小婷（這週沒來）', attending: false, isNew: false, joinedWeek: null, guest: false }
+    ];
+    state.venueFee = 1200;
+    state.tubes = 2;
+    state.tubePrice = 600;
+    state.currentWeek = 1;
+    state.newWeeks = 4;
+    syncInputs();
+    saveState();
+    renderRoster();
+    refresh();
+  });
+
+  el('copyResult').addEventListener('click', function () {
+    var res = calculate();
+    if (!res.n) { alert('請先勾選至少一位出席社員。'); return; }
+    copyText(getCopyText(res));
+  });
+
+  el('saveWeek').addEventListener('click', function () {
+    var res = calculate();
+    if (!res.n) { alert('請先勾選至少一位出席社員。'); return; }
+    var entry = {
+      week: state.currentWeek,
+      venueFee: state.venueFee,
+      tubes: state.tubes,
+      tubePrice: state.tubePrice,
+      total: res.target,
+      count: res.rows.length,
+      rows: res.rows.map(function (r) { return { name: r.name, amount: r.amount, tag: r.tag }; }),
+      at: new Date().toLocaleString('zh-TW')
+    };
+    var found = false;
+    state.history = state.history.map(function (h) {
+      if (h.week === entry.week) { found = true; return entry; }
+      return h;
+    });
+    if (!found) state.history.push(entry);
+    saveState();
+    renderHistory();
+  });
+
+  syncInputs();
+  renderRoster();
+  refresh();
+  renderHistory();
+})();
+</script>
+</body>
+</html>
